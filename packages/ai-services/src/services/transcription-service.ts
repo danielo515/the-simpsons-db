@@ -9,17 +9,22 @@ export class TranscriptionService extends Effect.Service<TranscriptionService>()
 
     const cosineSimilarity = (a: Array<number>, b: Array<number>): number => {
       if (a.length !== b.length) {
-        throw new Error("Vectors must have the same length")
+        return 0
       }
 
       let dotProduct = 0
       let normA = 0
       let normB = 0
 
-      for (let i = 0; i < a.length; i++) {
-        dotProduct += a[i] * b[i]
-        normA += a[i] * a[i]
-        normB += b[i] * b[i]
+          for (let i = 0; i < a.length; i++) {
+            const left = a[i]
+            const right = b[i]
+            if (left === undefined || right === undefined) {
+              continue
+            }
+            dotProduct += left * right
+            normA += left * left
+            normB += right * right
       }
 
       const magnitude = Math.sqrt(normA) * Math.sqrt(normB)
@@ -43,12 +48,24 @@ export class TranscriptionService extends Effect.Service<TranscriptionService>()
           }
 
           const transcription = yield* openai.transcribeAudio(request).pipe(
-            Effect.mapError((error) =>
-              new ProcessingError({
-                message: `Transcription failed: ${error.message}`,
-                stage: "transcription"
-              })
-            )
+            Effect.catchTags({
+              OpenAIError: (error) =>
+                Effect.fail(
+                  new ProcessingError({
+                    message: `Transcription failed: ${error.message}`,
+                    stage: "transcription",
+                    cause: error
+                  })
+                ),
+              FileSystemError: (error) =>
+                Effect.fail(
+                  new ProcessingError({
+                    message: `Transcription failed: ${error.message}`,
+                    stage: "transcription",
+                    cause: error
+                  })
+                )
+            })
           )
 
           yield* Effect.log(
@@ -91,15 +108,16 @@ export class TranscriptionService extends Effect.Service<TranscriptionService>()
               currentSegment.text.length + segmentLength < maxSegmentLength &&
               (segment.start - currentSegment.end) < 2.0 // Gap less than 2 seconds
             ) {
+              const activeSegment = currentSegment
               // Merge with current segment
               currentSegment = {
-                ...currentSegment,
+                ...activeSegment,
                 end: segment.end,
-                text: `${currentSegment.text.trim()} ${segment.text.trim()}`,
-                tokens: [...currentSegment.tokens, ...segment.tokens],
-                avgLogprob: (currentSegment.avgLogprob + segment.avgLogprob) / 2,
-                compressionRatio: (currentSegment.compressionRatio + segment.compressionRatio) / 2,
-                noSpeechProb: Math.max(currentSegment.noSpeechProb, segment.noSpeechProb)
+                text: `${activeSegment.text.trim()} ${segment.text.trim()}`,
+                tokens: [...activeSegment.tokens, ...segment.tokens],
+                avgLogprob: (activeSegment.avgLogprob + segment.avgLogprob) / 2,
+                compressionRatio: (activeSegment.compressionRatio + segment.compressionRatio) / 2,
+                noSpeechProb: Math.max(activeSegment.noSpeechProb, segment.noSpeechProb)
               }
             } else {
               // Finalize current segment and start new one
@@ -137,19 +155,26 @@ export class TranscriptionService extends Effect.Service<TranscriptionService>()
             const texts = batch.map((segment) => segment.text.trim())
 
             const embeddings = yield* openai.createEmbeddings(texts, "text-embedding-3-small").pipe(
-              Effect.mapError((error) =>
-                new ProcessingError({
-                  message: `Failed to create embeddings for batch ${batchIndex + 1}: ${error.message}`,
-                  stage: "embedding_creation"
-                })
-              )
+              Effect.catchTag("OpenAIError", (error) =>
+                Effect.fail(
+                  new ProcessingError({
+                    message: `Failed to create embeddings for batch ${batchIndex + 1}: ${error.message}`,
+                    stage: "embedding_creation",
+                    cause: error
+                  })
+                ))
             )
 
             // Combine segments with their embeddings
             for (let i = 0; i < batch.length; i++) {
+              const segment = batch[i]
+              const embedding = embeddings[i]
+              if (!segment || !embedding) {
+                continue
+              }
               results.push({
-                segment: batch[i],
-                embedding: embeddings[i]
+                segment,
+                embedding
               })
             }
 
@@ -192,5 +217,5 @@ export class TranscriptionService extends Effect.Service<TranscriptionService>()
     }
   }),
   accessors: true,
-  dependencies: [OpenAIService.Live]
+  dependencies: [OpenAIService.Default]
 }) {}

@@ -1,6 +1,6 @@
 import type { CommandExecutor } from "@effect/platform"
 import { Command } from "@effect/platform"
-import { Data, Effect, pipe } from "effect"
+import { Effect, Either, Schema, pipe } from "effect"
 import type {
   AudioExtractionOptions,
   FFmpegCommand,
@@ -9,10 +9,11 @@ import type {
   VideoInfo
 } from "../types/index.js"
 
-export class FFmpegError extends Data.TaggedError("FFmpegError")<{
-  readonly message: string
-  readonly command?: string
-}> {}
+export class FFmpegError extends Schema.TaggedError<FFmpegError>()("FFmpegError", {
+  message: Schema.String,
+  command: Schema.optional(Schema.String),
+  cause: Schema.optional(Schema.Unknown)
+}) {}
 
 export class FFmpegService extends Effect.Service<FFmpegService>()(
   "FFmpegService",
@@ -26,13 +27,18 @@ export class FFmpegService extends Effect.Service<FFmpegService>()(
           Command.make("ffmpeg", "-i", command.input, ...command.options, command.output),
           Command.exitCode,
           Effect.timeout(command.timeout ?? 300000),
-          Effect.mapError((error) =>
-            new FFmpegError({
-              message: `FFmpeg command failed: ${error}`,
-              command: `ffmpeg -i ${command.input} ${command.options.join(" ")} ${command.output}`
-            })
-          ),
-          Effect.map(() => command.output)
+          Effect.either,
+          Effect.flatMap(Either.match({
+            onLeft: (error) =>
+              Effect.fail(
+                new FFmpegError({
+                  message: `FFmpeg command failed: ${String(error)}`,
+                  command: `ffmpeg -i ${command.input} ${command.options.join(" ")} ${command.output}`,
+                  cause: error
+                })
+              ),
+            onRight: () => Effect.succeed(command.output)
+          }))
         )
 
       return {
@@ -41,12 +47,18 @@ export class FFmpegService extends Effect.Service<FFmpegService>()(
             Command.make("ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", inputPath),
             Command.string,
             Effect.timeout(30000),
-            Effect.mapError((error) =>
-              new FFmpegError({
-                message: `Failed to get video info: ${error}`,
-                command: `ffprobe -v quiet -print_format json -show_format -show_streams ${inputPath}`
-              })
-            ),
+            Effect.either,
+            Effect.flatMap(Either.match({
+              onLeft: (error) =>
+                Effect.fail(
+                  new FFmpegError({
+                    message: `Failed to get video info: ${String(error)}`,
+                    command: `ffprobe -v quiet -print_format json -show_format -show_streams ${inputPath}`,
+                    cause: error
+                  })
+                ),
+              onRight: Effect.succeed
+            })),
             Effect.andThen((output) => {
               try {
                 const data = JSON.parse(output)
@@ -193,12 +205,18 @@ export class FFmpegService extends Effect.Service<FFmpegService>()(
             Command.make("ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", inputPath),
             Command.string,
             Effect.timeout(30000),
-            Effect.mapError((error) =>
-              new FFmpegError({
-                message: `Failed to get video info: ${error}`,
-                command: `ffprobe -v quiet -print_format json -show_format -show_streams ${inputPath}`
-              })
-            ),
+            Effect.either,
+            Effect.flatMap(Either.match({
+              onLeft: (error) =>
+                Effect.fail(
+                  new FFmpegError({
+                    message: `Failed to get video info: ${String(error)}`,
+                    command: `ffprobe -v quiet -print_format json -show_format -show_streams ${inputPath}`,
+                    cause: error
+                  })
+                ),
+              onRight: Effect.succeed
+            })),
             Effect.andThen((output) => {
               try {
                 const data = JSON.parse(output)
@@ -276,7 +294,8 @@ export class FFmpegService extends Effect.Service<FFmpegService>()(
             Command.make("ffmpeg", "-version"),
             Command.exitCode,
             Effect.map((exitCode) => exitCode === 0),
-            Effect.catchAll(() => Effect.succeed(false))
+            Effect.either,
+            Effect.map(Either.getOrElse(() => false))
           )
       }
     }),

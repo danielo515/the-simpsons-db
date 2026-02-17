@@ -43,7 +43,8 @@ export class ProcessingErrorSchema extends Schema.TaggedError<ProcessingErrorSch
   Schema.Struct({
     message: Schema.String,
     stage: Schema.optional(Schema.String),
-    details: Schema.optional(Schema.Unknown)
+    details: Schema.optional(Schema.Unknown),
+    cause: Schema.optional(Schema.Unknown)
   })
 ) {}
 

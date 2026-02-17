@@ -1,23 +1,37 @@
-import { Context, Effect, Layer } from "effect"
+import { Effect } from "effect"
 import { Episode } from "../entities/episode.js"
 
-export interface EpisodeService {
-  readonly findAll: () => Effect.Effect<readonly Episode[], never, never>
-  readonly findById: (id: string) => Effect.Effect<Episode | null, never, never>
-  readonly create: (episode: Episode) => Effect.Effect<Episode, never, never>
-  readonly update: (id: string, episode: Partial<Episode>) => Effect.Effect<Episode | null, never, never>
-  readonly delete: (id: string) => Effect.Effect<boolean, never, never>
-}
+export class EpisodeService extends Effect.Service<EpisodeService>()("@simpsons-db/domain/EpisodeService", {
+  accessors: true,
+  effect: Effect.gen(function*() {
+    const findAll = Effect.fn("EpisodeService.findAll")(function*() {
+      return [] as ReadonlyArray<Episode>
+    })
 
-export const EpisodeService = Context.GenericTag<EpisodeService>("@simpsons-db/domain/EpisodeService")
+    const findById = Effect.fn("EpisodeService.findById")(function*(_id: string) {
+      return null as Episode | null
+    })
 
-export const EpisodeServiceLive = Layer.succeed(
-  EpisodeService,
-  EpisodeService.of({
-    findAll: () => Effect.succeed([]),
-    findById: (_id: string) => Effect.succeed(null),
-    create: (episode: Episode) => Effect.succeed(episode),
-    update: (_id: string, _episode: Partial<Episode>) => Effect.succeed(null),
-    delete: (_id: string) => Effect.succeed(false)
+    const create = Effect.fn("EpisodeService.create")(function*(episode: Episode) {
+      return episode
+    })
+
+    const update = Effect.fn("EpisodeService.update")(function*(_id: string, _episode: Partial<Episode>) {
+      return null as Episode | null
+    })
+
+    const remove = Effect.fn("EpisodeService.delete")(function*(_id: string) {
+      return false
+    })
+
+    return {
+      findAll,
+      findById,
+      create,
+      update,
+      delete: remove
+    } as const
   })
-)
+}) {}
+
+export const EpisodeServiceLive = EpisodeService.Default

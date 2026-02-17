@@ -1,7 +1,12 @@
 import { Args, Command, Options } from "@effect/cli"
 import { EpisodeService } from "@simpsons-db/domain"
 import { VideoProcessor } from "@simpsons-db/video-processor"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
+
+class EpisodeNotFoundError extends Schema.TaggedError<EpisodeNotFoundError>()("EpisodeNotFoundError", {
+  message: Schema.String,
+  episodeId: Schema.String
+}) {}
 
 const episodeIdArg = Args.text().pipe(
   Args.withDescription("Episode ID to process")
@@ -32,7 +37,7 @@ export const processCommand = Command.make("process", {
       // Get episode details
       const episode = yield* episodeService.findById(episodeId)
       if (!episode) {
-        return yield* Effect.fail(new Error(`Episode not found: ${episodeId}`))
+        return yield* Effect.fail(new EpisodeNotFoundError({ message: `Episode not found: ${episodeId}`, episodeId }))
       }
       yield* Effect.log(`Found episode: ${episode.fileName}`)
 
@@ -45,13 +50,6 @@ export const processCommand = Command.make("process", {
         episode.filePath,
         outputDir,
         episodeId
-      ).pipe(
-        Effect.catchAll((error) =>
-          Effect.gen(function*() {
-            yield* Effect.log(`Video processing failed: ${String(error)}`)
-            return yield* Effect.fail(error)
-          })
-        )
       )
 
       yield* Effect.log(`Video processing completed`)

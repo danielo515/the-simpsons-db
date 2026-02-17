@@ -41,7 +41,8 @@ export class ProcessingError extends Schema.TaggedError<ProcessingError>("Proces
   {
     message: Schema.String,
     stage: Schema.optional(Schema.String),
-    details: Schema.optional(Schema.Unknown)
+    details: Schema.optional(Schema.Unknown),
+    cause: Schema.optional(Schema.Unknown)
   }
 ) {}
 
