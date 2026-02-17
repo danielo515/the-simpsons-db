@@ -19,12 +19,8 @@ const seedDatabase = Effect.gen(function*() {
   yield* Effect.promise(() => client.end())
 })
 
-const program = seedDatabase.pipe(
-  Effect.catchAll((error) =>
-    Console.error("Database initialization failed:", error).pipe(
-      Effect.andThen(Effect.fail(error))
-    )
-  )
-)
+const program = seedDatabase.pipe(Effect.tapError((error) => Console.error("Database initialization failed:", error)))
 
-Effect.runPromise(program).catch(console.error)
+void Effect.runPromise(program).catch(() => {
+  process.exitCode = 1
+})

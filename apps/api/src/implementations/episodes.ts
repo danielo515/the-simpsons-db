@@ -61,8 +61,7 @@ export const EpisodesGroupLive = HttpApiBuilder.group(SimpsonsDbApi, "Episodes",
         fileName: payload.filePath.split("/").pop() || "unknown.mp4"
       }))
     .handle("deleteEpisode", ({ path: { id } }) => {
-      console.log(`Not deleting ${id} because it's a mock`)
-      return Effect.void
+      return Effect.log(`Not deleting ${id} because it's a mock`).pipe(Effect.asVoid)
     })
     .handle("getPendingEpisodes", () =>
       Effect.succeed({

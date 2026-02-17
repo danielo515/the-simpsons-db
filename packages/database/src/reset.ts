@@ -17,9 +17,11 @@ const resetDatabase = Effect.gen(function*() {
   yield* Effect.promise(() => db.execute(sql`DROP TABLE IF EXISTS episode_metadata CASCADE`))
   yield* Effect.promise(() => db.execute(sql`DROP TABLE IF EXISTS episodes CASCADE`))
 
-  console.log("Database reset completed successfully")
+  yield* Effect.log("Database reset completed successfully")
 
   yield* Effect.promise(() => client.end())
 })
 
-Effect.runPromise(resetDatabase).catch(console.error)
+void Effect.runPromise(resetDatabase).catch(() => {
+  process.exitCode = 1
+})

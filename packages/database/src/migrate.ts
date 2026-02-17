@@ -12,7 +12,9 @@ const runMigrations = Effect.gen(function*() {
   yield* Effect.promise(() => migrate(db, { migrationsFolder: "./src/migrations" }))
   yield* Effect.promise(() => migrationClient.end())
 
-  console.log("Migrations completed successfully")
+  yield* Effect.log("Migrations completed successfully")
 })
 
-Effect.runPromise(runMigrations).catch(console.error)
+void Effect.runPromise(runMigrations).catch(() => {
+  process.exitCode = 1
+})
