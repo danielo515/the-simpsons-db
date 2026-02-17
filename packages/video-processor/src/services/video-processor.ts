@@ -189,7 +189,7 @@ export class VideoProcessor extends Effect.Service<VideoProcessor>()(
             // Check if FFmpeg is available
             const ffmpegAvailable = yield* ffmpeg.checkFFmpegAvailable()
             if (!ffmpegAvailable) {
-              return yield* Effect.fail(
+              yield* Effect.fail(
                 new ProcessingError({
                   message: "FFmpeg is not available on this system",
                   stage: "validation"
@@ -212,7 +212,7 @@ export class VideoProcessor extends Effect.Service<VideoProcessor>()(
 
             // Basic validation
             if (videoInfo.duration <= 0) {
-              return yield* Effect.fail(
+              yield* Effect.fail(
                 new ProcessingError({
                   message: "Video has invalid duration",
                   stage: "validation"
@@ -221,7 +221,7 @@ export class VideoProcessor extends Effect.Service<VideoProcessor>()(
             }
 
             if (videoInfo.width <= 0 || videoInfo.height <= 0) {
-              return yield* Effect.fail(
+              yield* Effect.fail(
                 new ProcessingError({
                   message: "Video has invalid dimensions",
                   stage: "validation"

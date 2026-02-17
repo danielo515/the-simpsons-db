@@ -37,7 +37,7 @@ export const processCommand = Command.make("process", {
       // Get episode details
       const episode = yield* episodeService.findById(episodeId)
       if (!episode) {
-        return yield* Effect.fail(new EpisodeNotFoundError({ message: `Episode not found: ${episodeId}`, episodeId }))
+        yield* Effect.fail(new EpisodeNotFoundError({ message: `Episode not found: ${episodeId}`, episodeId }))
       }
       yield* Effect.log(`Found episode: ${episode.fileName}`)
 

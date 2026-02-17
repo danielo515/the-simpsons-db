@@ -89,7 +89,7 @@ export class OpenAIService extends Effect.Service<OpenAIService>()("OpenAIServic
 
       const [first] = response.data
       if (!first) {
-        return yield* Effect.fail(
+        yield* Effect.fail(
           new OpenAIError({
             message: "No embedding data returned from OpenAI"
           })
@@ -124,7 +124,7 @@ export class OpenAIService extends Effect.Service<OpenAIService>()("OpenAIServic
       })
 
       if (response.data.length !== texts.length) {
-        return yield* Effect.fail(
+        yield* Effect.fail(
           new OpenAIError({
             message: `Expected ${texts.length} embeddings, got ${response.data.length}`
           })
